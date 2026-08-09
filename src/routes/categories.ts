@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { protectedScope } from "../lib/auth";
+import { extractUser, jwtPlugin, requireAuth } from "../lib/auth";
 
 export const categoryRoutes = new Elysia({ prefix: "/api/categories" })
   // ===== Public =====
@@ -27,7 +27,12 @@ export const categoryRoutes = new Elysia({ prefix: "/api/categories" })
 
   // ===== Protected =====
   .guard({}, (app) =>
-    protectedScope(app)
+    app
+      .use(jwtPlugin)
+      .derive(async ({ jwt, headers }) => ({
+        user: await extractUser(jwt as never, headers as never),
+      }))
+      .onBeforeHandle(requireAuth)
       .post(
         "/",
         ({ body, set }) => {

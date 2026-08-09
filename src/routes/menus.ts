@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
+import type { SQLQueryBindings } from "bun:sqlite";
 import { db } from "../db";
-import { protectedScope } from "../lib/auth";
+import { extractUser, jwtPlugin, requireAuth } from "../lib/auth";
 
 interface MenuWithAddons {
   id: number;
@@ -17,7 +18,7 @@ interface MenuWithAddons {
   addons: { id: number; name: string; price: number }[];
 }
 
-function listMenus(where: string = "", params: unknown[] = []): MenuWithAddons[] {
+function listMenus(where: string = "", params: SQLQueryBindings[] = []): MenuWithAddons[] {
   const rows = db
     .query(
       `SELECT m.*, c.name AS category_name
@@ -49,7 +50,7 @@ export const menuRoutes = new Elysia({ prefix: "/api/menus" })
   // ===== Public =====
   .get("/", ({ query }) => {
     const clauses: string[] = ["m.is_active = 1"];
-    const params: unknown[] = [];
+    const params: SQLQueryBindings[] = [];
 
     if (query.category) {
       clauses.push("m.category_id = ?");
@@ -79,7 +80,12 @@ export const menuRoutes = new Elysia({ prefix: "/api/menus" })
 
   // ===== Protected =====
   .guard({}, (app) =>
-    protectedScope(app)
+    app
+      .use(jwtPlugin)
+      .derive(async ({ jwt, headers }) => ({
+        user: await extractUser(jwt as never, headers as never),
+      }))
+      .onBeforeHandle(requireAuth)
       .post(
         "/",
         ({ body, set }) => {
@@ -167,17 +173,17 @@ export const menuRoutes = new Elysia({ prefix: "/api/menus" })
                best_seller = COALESCE(?, best_seller),
                is_active = COALESCE(?, is_active)
              WHERE id = ?`
-          ).run(
-            body.name?.trim(),
-            body.description?.trim(),
-            body.price,
-            body.category_id,
-            body.image,
-            body.alt,
-            body.best_seller === undefined ? undefined : body.best_seller ? 1 : 0,
-            body.is_active === undefined ? undefined : body.is_active ? 1 : 0,
-            params.id
-          );
+      ).run(
+        body.name?.trim() ?? null,
+        body.description?.trim() ?? null,
+        body.price ?? null,
+        body.category_id ?? null,
+        body.image ?? null,
+        body.alt ?? null,
+        body.best_seller === undefined ? null : body.best_seller ? 1 : 0,
+        body.is_active === undefined ? null : body.is_active ? 1 : 0,
+        params.id
+      );
 
           if (body.addons !== undefined) {
             db.query("DELETE FROM menu_addons WHERE menu_id = ?").run(params.id);

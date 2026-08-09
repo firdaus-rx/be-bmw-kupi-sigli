@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { protectedScope } from "../lib/auth";
+import { extractUser, jwtPlugin, requireAuth } from "../lib/auth";
 
 const uploadDir = join(import.meta.dir, "..", "..", "uploads");
 mkdirSync(uploadDir, { recursive: true });
@@ -12,7 +12,13 @@ const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 export const uploadRoutes = new Elysia({ prefix: "/api/upload" }).guard(
   {},
   (app) =>
-    protectedScope(app).post(
+    app
+      .use(jwtPlugin)
+      .derive(async ({ jwt, headers }) => ({
+        user: await extractUser(jwt as never, headers as never),
+      }))
+      .onBeforeHandle(requireAuth)
+      .post(
       "/",
       async ({ body, set }) => {
         const file = body.file;

@@ -41,22 +41,17 @@ export async function extractUser(
 }
 
 /** beforeHandle untuk membatasi akses hanya pada pengguna terautentikasi. */
-export function requireAuth({ user, set }: { user: AuthUser | null; set: { status: number } }) {
+export function requireAuth({ user, set }: { user?: unknown; set?: { status?: unknown } }) {
   if (!user) {
-    set.status = 401;
+    if (set) set.status = 401;
     return { error: true, message: "Unauthorized" };
   }
 }
 
-/**
- * Scaffold untuk route terproteksi:
- * tambahkan derive user + guard lalu chain handler di dalamnya.
- */
-export function protectedScope(app: Elysia): Elysia {
-  return app
-    .use(jwtPlugin)
-    .derive(async ({ jwt, headers }) => ({
-      user: await extractUser(jwt as never, headers as never),
-    }))
-    .onBeforeHandle(requireAuth);
-}
+/** Hooks guard: derive user + reject bila belum login. Dipakai lewat `.guard()`. */
+export const authHooks = {
+  derive: async ({ jwt, headers }: { jwt: unknown; headers: unknown }) => ({
+    user: await extractUser(jwt as never, headers as never),
+  }),
+  beforeHandle: requireAuth,
+};

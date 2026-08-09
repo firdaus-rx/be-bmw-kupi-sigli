@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import bcrypt from "bcryptjs";
 import { db } from "../db";
-import { jwtPlugin, protectedScope } from "../lib/auth";
+import { extractUser, jwtPlugin, requireAuth } from "../lib/auth";
 
 export const authRoutes = new Elysia({ prefix: "/api/auth" })
   .use(jwtPlugin)
@@ -41,7 +41,12 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
 
   // ===== Protected: profil saya =====
   .guard({}, (app) =>
-    protectedScope(app)
+    app
+      .use(jwtPlugin)
+      .derive(async ({ jwt, headers }) => ({
+        user: await extractUser(jwt as never, headers as never),
+      }))
+      .onBeforeHandle(requireAuth)
       .get("/me", ({ user }) => {
         const row = db
           .query(
