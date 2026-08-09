@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# environment
+.env
+.env.local
+*.local
+
+# database & runtime files
+data/
+uploads/
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# editor
+.vscode/
+.idea/
+.DS_Store
